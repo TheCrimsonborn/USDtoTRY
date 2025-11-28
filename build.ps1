@@ -5,21 +5,10 @@ if (Test-Path $zipName) {
     Remove-Item $zipName
 }
 
-$files = @(
-    "manifest.json",
-    "background.js",
-    "content.js",
-    "popup.html",
-    "popup.js",
-    "LICENSE",
-    "README.md"
-)
+# Use tar to create the archive with forward slashes
+# -a: auto-detect format (zip)
+# -c: create
+# -f: filename
+tar -a -c -f $zipName manifest.json background.js content.js popup.html popup.js LICENSE README.md icons
 
-# Add icons if they exist
-if (Test-Path "icons") {
-    $files += "icons"
-}
-
-Compress-Archive -Path $files -DestinationPath $zipName
-
-Write-Host "Created $zipName"
+Write-Host "Created $zipName using tar"
