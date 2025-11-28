@@ -3,6 +3,9 @@
   "name": "Steam USD to TRY Converter",
   "version": "1.0",
   "description": "Converts USD prices to TRY on Steam store.",
+  "icons": {
+    "128": "icons/icon128.png"
+  },
   "permissions": [
     "storage",
     "alarms"
@@ -28,12 +31,20 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "USD to TRY Settings"
+    "default_title": "USD to TRY Settings",
+    "default_icon": {
+      "128": "icons/icon128.png"
+    }
   },
   "browser_specific_settings": {
     "gecko": {
       "id": "steam-usd-try@halil.dev",
-      "strict_min_version": "109.0"
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   }
 }
