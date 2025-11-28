@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 200px;
+      padding: 10px;
+      font-family: sans-serif;
+      background-color: #1b2838; /* Steam dark blue */
+      color: #c7d5e0;
+    }
+    h3 {
+      margin-top: 0;
+      color: #66c0f4;
+    }
+    .rate-info {
+      margin-bottom: 10px;
+    }
+    button {
+      background: linear-gradient( to bottom, #47bfff 5%, #1a44c2 60%);
+      border: none;
+      border-radius: 2px;
+      color: white;
+      padding: 8px 12px;
+      cursor: pointer;
+      width: 100%;
+    }
+    button:hover {
+      background: linear-gradient( to bottom, #57cfff 5%, #2a54d2 60%);
+    }
+  </style>
+</head>
+<body>
+  <h3>USD to TRY</h3>
+  <div class="rate-info">
+    Current Rate: <span id="rate">Loading...</span> TL
+  </div>
+  <button id="refresh">Refresh Rate</button>
+  <script src="popup.js"></script>
+</body>
+</html>
