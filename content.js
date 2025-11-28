@@ -1,6 +1,7 @@
 // content.js
 
 let currentRate = 0;
+let isConverting = false;
 
 // Initialize
 async function init() {
@@ -10,7 +11,6 @@ async function init() {
         convertPrices();
         observeMutations();
     } else {
-        // If no rate, ask background to fetch
         browser.runtime.sendMessage({ action: 'refreshRates' }).then(() => {
             browser.storage.local.get('rate').then(newData => {
                 if (newData.rate) {
@@ -23,7 +23,6 @@ async function init() {
     }
 }
 
-// Listen for storage changes (if rate updates in background)
 browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.rate) {
         currentRate = changes.rate.newValue;
@@ -32,51 +31,83 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 
 function convertPrices() {
-    if (!currentRate) return;
+    if (!currentRate || isConverting) return;
+    isConverting = true;
 
-    // Selectors for various price elements on Steam
-    const selectors = [
-        '.discount_final_price',
-        '.game_purchase_price',
-        '.price',
-        '.search_price',
-        '.weeklydeals_product_price',
-        '.dailydeal_price'
-    ];
+    // Use TreeWalker to find all text nodes containing "$"
+    const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+        {
+            acceptNode: function (node) {
+                // Skip hidden or script/style tags
+                if (node.parentElement) {
+                    const tag = node.parentElement.tagName;
+                    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'CODE', 'PRE'].includes(tag)) {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                    if (node.parentElement.dataset.converted === 'true') {
+                        return NodeFilter.FILTER_REJECT;
+                    }
+                }
+                // Check if text contains a dollar sign followed by digits
+                if (/\$\s?\d+/.test(node.nodeValue)) {
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+                return NodeFilter.FILTER_SKIP;
+            }
+        },
+        false
+    );
 
-    const priceElements = document.querySelectorAll(selectors.join(', '));
+    const nodesToConvert = [];
+    let node;
+    while (node = walker.nextNode()) {
+        nodesToConvert.push(node);
+    }
 
-    priceElements.forEach(el => {
-        if (el.dataset.converted === 'true') return; // Skip if already processed
-
-        // Check if it has child nodes that might be the actual price text (sometimes Steam puts "Free" or other text)
-        // We want to find the text node that has the $ sign.
-
-        const text = el.innerText;
-        const usdMatch = text.match(/\$\s?(\d+(?:\.\d{2})?)/);
+    nodesToConvert.forEach(textNode => {
+        const text = textNode.nodeValue;
+        // Regex to capture price: $12.34 or $ 12.34
+        const usdMatch = text.match(/(\$\s?)(\d+(?:,\d{3})*(?:\.\d{2})?)/);
 
         if (usdMatch) {
-            const usdAmount = parseFloat(usdMatch[1]);
+            const usdAmount = parseFloat(usdMatch[2].replace(/,/g, ''));
+            if (isNaN(usdAmount)) return;
+
             const tryAmount = (usdAmount * currentRate).toFixed(2);
 
-            // Append the converted price
-            const convertedSpan = document.createElement('span');
-            convertedSpan.style.color = '#a4d007'; // Steam-ish green or distinct color
-            convertedSpan.style.marginLeft = '5px';
-            convertedSpan.style.fontSize = '0.9em';
-            convertedSpan.innerText = `(≈ ${tryAmount} TL)`;
+            // Create the converted span
+            const span = document.createElement('span');
+            span.style.color = '#a4d007';
+            span.style.fontSize = '0.9em';
+            span.style.marginLeft = '4px';
+            span.textContent = `(≈ ${tryAmount} TL)`;
 
-            el.appendChild(convertedSpan);
-            el.dataset.converted = 'true';
+            // Insert after the text node
+            if (textNode.parentNode) {
+                textNode.parentNode.insertBefore(span, textNode.nextSibling);
+                textNode.parentNode.dataset.converted = 'true';
+            }
         }
     });
+
+    isConverting = false;
 }
 
 function observeMutations() {
     const observer = new MutationObserver((mutations) => {
-        // Debounce or just run convertPrices? 
-        // For simplicity, run convertPrices. It checks dataset.converted so it's relatively cheap.
-        convertPrices();
+        // Check if any added nodes are relevant (optimization)
+        let shouldUpdate = false;
+        for (const mutation of mutations) {
+            if (mutation.addedNodes.length > 0) {
+                shouldUpdate = true;
+                break;
+            }
+        }
+        if (shouldUpdate) {
+            convertPrices();
+        }
     });
 
     observer.observe(document.body, {
